@@ -2,9 +2,35 @@
 const lista = document.getElementById('lista');
 const formulario = document.getElementById('formulario');
 
+// Hace la petición y avisa al usuario si algo falla (red o respuesta 4xx/5xx)
+async function pedir(url, opciones) {
+    try {
+        const respuesta = await fetch(url, opciones);
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            alert(datos.error || `Error ${respuesta.status}`);
+            return null;
+        }
+        return datos;
+    } catch (error) {
+        alert('No se pudo conectar con el servidor');
+        return null;
+    }
+}
+
+function crearBoton(texto, clase, accion) {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.textContent = texto;
+    boton.className = clase;
+    boton.addEventListener('click', accion);
+    return boton;
+}
+
 async function cargarProductos() {
-    const respuesta = await fetch('/productos');
-    const productos = await respuesta.json();
+    const productos = await pedir('/productos');
+    if (!productos) return;
 
     lista.innerHTML = '';
 
@@ -15,24 +41,24 @@ async function cargarProductos() {
         texto.textContent =
             `${p.id} - ${p.nombre}: $${p.precio} - Categoría: ${p.categoria}`;
 
-        const botonEliminar = document.createElement('button');
-        botonEliminar.textContent = 'Eliminar';
-        botonEliminar.className = 'btn-eliminar';
+        const editar = crearBoton('Editar precio', 'btn-editar', async () => {
+            const precio = prompt('Nuevo precio:', p.precio);
+            if (precio === null) return;
 
-        botonEliminar.addEventListener('click', async () => {
-            const respuesta = await fetch(`/productos/${p.id}`, {
-                method: 'DELETE'
+            const actualizado = await pedir(`/productos/${p.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ precio })
             });
-
-            if (respuesta.ok) {
-                cargarProductos();
-            } else {
-                alert('No se pudo eliminar el producto');
-            }
+            if (actualizado) cargarProductos();
         });
 
-        li.appendChild(texto);
-        li.appendChild(botonEliminar);
+        const eliminar = crearBoton('Eliminar', 'btn-eliminar', async () => {
+            const borrado = await pedir(`/productos/${p.id}`, { method: 'DELETE' });
+            if (borrado) cargarProductos();
+        });
+
+        li.append(texto, editar, eliminar);
         lista.appendChild(li);
     });
 }
@@ -41,7 +67,7 @@ async function cargarProductos() {
 formulario.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    const respuesta = await fetch('/productos', {
+    const creado = await pedir('/productos', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -53,12 +79,7 @@ formulario.addEventListener('submit', async (e) => {
         })
     });
 
-    const resultado = await respuesta.json();
-
-    if (!respuesta.ok) {
-        alert(resultado.error);
-        return;
-    }
+    if (!creado) return;
 
     formulario.reset();
     cargarProductos();

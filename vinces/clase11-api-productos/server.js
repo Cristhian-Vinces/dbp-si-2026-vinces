@@ -32,7 +32,7 @@ app.get('/productos/:id', (req, res) => {
 });
 
 app.post('/productos', (req, res) => {
-    const { nombre, precio, categoria } = req.body;
+    const { nombre, precio, categoria } = req.body || {};
     const precioNumero = Number(precio);
 
     if (!nombre || precio === undefined || precio === null ||
@@ -66,7 +66,13 @@ app.put('/productos/:id', (req, res) => {
         });
     }
 
-    const { nombre, precio, categoria } = req.body;
+    const { nombre, precio, categoria } = req.body || {};
+
+    if (nombre !== undefined && (typeof nombre !== 'string' || !nombre.trim())) {
+        return res.status(400).json({
+            error: 'El nombre no puede estar vacío'
+        });
+    }
 
     if (precio !== undefined) {
         const precioNumero = Number(precio);
